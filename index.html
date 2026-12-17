@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>shotshrink — shrink screenshots and photos to a target size, in your browser</title>
+<meta name="description" content="Drop in screenshots or photos, set a target size in KB, convert between PNG, JPEG and WebP, and download one ZIP. Everything happens in your browser — nothing is uploaded.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23173f35'/%3E%3Cpath d='M18 18h28v28H18z' fill='none' stroke='%23f7f3ea' stroke-width='4'/%3E%3Cpath d='M40 40l6 6M46 40v6h-6' stroke='%23e4572e' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#">shot<span>shrink</span></a>
+  <nav>
+    <a href="#tool">Tool</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+    <a href="https://github.com/codewithkrrish/shotshrink">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <p class="kicker">Batch image shrinker · runs 100% in your browser</p>
+    <h1>“File too large”<br>is not your problem <em>anymore.</em></h1>
+    <p class="lede">Drop in the screenshots and photos that some form, portal or
+    chat app keeps rejecting. Tell shotshrink the size you need — say, under
+    200&nbsp;KB — and it finds the best quality that fits, for every file at
+    once. Nothing is uploaded anywhere; the work happens on your device.</p>
+  </section>
+
+  <section id="tool" class="tool" aria-label="Image shrinker">
+    <div class="panel controls">
+      <fieldset class="mode">
+        <legend>How should I shrink?</legend>
+        <label><input type="radio" name="mode" id="mode-target" checked> Fit under a target size</label>
+        <label><input type="radio" name="mode" id="mode-quality"> Use a fixed quality</label>
+      </fieldset>
+
+      <div id="target-wrap" class="field">
+        <label for="target-kb">Target size per image</label>
+        <div class="target-row">
+          <input id="target-kb" type="number" min="5" max="20480" step="10" value="200">
+          <span class="unit">KB</span>
+        </div>
+        <div class="chips">
+          <button type="button" data-target-kb="50">50 KB</button>
+          <button type="button" data-target-kb="100">100 KB</button>
+          <button type="button" data-target-kb="200">200 KB</button>
+          <button type="button" data-target-kb="500">500 KB</button>
+          <button type="button" data-target-kb="1024">1 MB</button>
+        </div>
+      </div>
+
+      <div id="quality-wrap" class="field" hidden>
+        <label for="quality">Quality <output id="quality-out">82</output></label>
+        <input id="quality" type="range" min="10" max="98" value="82">
+        <p class="hint">Lower is smaller. 80–85 is the sweet spot for most photos.</p>
+      </div>
+
+      <div class="field">
+        <label for="format">Output format</label>
+        <select id="format">
+          <option value="keep" selected>Keep original format</option>
+          <option value="webp">WebP — smallest, modern browsers</option>
+          <option value="jpeg">JPEG — works everywhere</option>
+          <option value="png">PNG — lossless, bigger files</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="max-width">Max width</label>
+        <select id="max-width">
+          <option value="0" selected>No limit</option>
+          <option value="2560">2560 px</option>
+          <option value="1920">1920 px (Full HD)</option>
+          <option value="1600">1600 px</option>
+          <option value="1280">1280 px</option>
+          <option value="800">800 px</option>
+        </select>
+        <p class="hint">Aspect ratio is kept, and images are never enlarged.</p>
+      </div>
+
+      <div id="bg-wrap" class="field" hidden>
+        <label for="bg-color">Background for transparent areas</label>
+        <input id="bg-color" type="color" value="#ffffff">
+        <p class="hint">JPEG cannot hold transparency, so clear pixels get this colour.</p>
+      </div>
+
+      <div class="actions">
+        <button id="shrink-all" class="btn primary" disabled>Shrink all</button>
+        <button id="download-zip" class="btn" disabled>Download ZIP</button>
+        <button id="clear-all" class="btn ghost" disabled>Clear</button>
+      </div>
+      <p id="summary" class="summary" hidden></p>
+      <p id="status-line" class="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="panel stage">
+      <div id="dropzone" class="dropzone" role="button" tabindex="0"
+           aria-label="Add images: click, drop files, or paste">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="10" width="44" height="44" rx="6"/><path d="M10 42l14-14 10 10 8-8 12 12"/><circle cx="23" cy="23" r="4"/></svg>
+        <p><strong>Drop images here</strong>, click to pick, or paste with Ctrl+V</p>
+        <p class="hint">PNG, JPEG, WebP, GIF, BMP, AVIF · up to 40 MB each · metadata is stripped by re-encoding</p>
+      </div>
+      <input id="file-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif" multiple hidden>
+
+      <div id="empty-state" class="empty">
+        <p>No images yet. Your before/after sizes will show up here, one card per file.</p>
+        <button id="sample-btn" class="btn">Try it with 3 sample images</button>
+      </div>
+      <ul id="file-list" class="file-list"></ul>
+    </div>
+  </section>
+
+  <section id="how" class="how">
+    <h2>How it works</h2>
+    <ol>
+      <li><strong>You set the budget.</strong> Most upload forms say “max 200 KB” —
+      so that is the input here, not a quality slider you have to guess at.</li>
+      <li><strong>It searches for you.</strong> For JPEG/WebP, shotshrink binary-searches
+      encoder quality to spend the whole budget on looking good. If quality alone
+      cannot get there, it steps the pixel size down and searches again.</li>
+      <li><strong>It is honest when it cannot.</strong> Some images simply will not fit
+      in 50 KB and still look like anything. Then you get the closest result and a
+      note saying so, instead of a silent failure.</li>
+      <li><strong>You download.</strong> One file at a time, or everything as a single
+      ZIP — built right here, no library, no server.</li>
+    </ol>
+  </section>
+
+  <section class="privacy">
+    <h2>Your files never leave this tab</h2>
+    <p>There is no upload endpoint to send them to. Decoding, resizing and
+    encoding use your browser's own canvas, and the ZIP is assembled in
+    memory. Close the tab and everything is gone. As a side effect,
+    re-encoding strips EXIF and other metadata — including the location
+    tags phones love to embed.</p>
+  </section>
+
+  <section id="faq" class="faq">
+    <h2>Questions</h2>
+    <details>
+      <summary>Why did my PNG stay big?</summary>
+      <p>PNG is lossless and has no quality setting, so the only lever is
+      fewer pixels. For screenshots with lots of text that is often the
+      right trade; for photos, converting to WebP or JPEG usually shrinks
+      far more. Try “WebP” in the format menu and compare.</p>
+    </details>
+    <details>
+      <summary>What happens to transparent images converted to JPEG?</summary>
+      <p>They are flattened onto the background colour you pick (white by
+      default) instead of turning black, which is what a naive canvas
+      export does.</p>
+    </details>
+    <details>
+      <summary>Can it make an image bigger or sharper?</summary>
+      <p>No — it never upscales. Enlarging only invents pixels and makes
+      the file heavier, which is the opposite of the job here.</p>
+    </details>
+    <details>
+      <summary>Is there a limit on how many files?</summary>
+      <p>No count limit; each file can be up to 40 MB. Very large batches
+      are processed one at a time so your tab stays responsive.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <p>shotshrink — built by <a href="https://github.com/codewithkrrish">Krrish</a> ·
+  <a href="https://www.instagram.com/espreesio">Instagram @espreesio</a> ·
+  MIT licensed · <a href="https://github.com/codewithkrrish/shotshrink">source on GitHub</a></p>
+</footer>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
